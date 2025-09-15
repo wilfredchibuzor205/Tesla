@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Giveaway — Tesla Promo</title>
+  <meta name="description" content="Tesla Promo Giveaway flow (single-file SPA). Replace image srcs for logo & prize." />
+  <style>
+    :root{
+      --bg:#0b0c0e;
+      --panel:#0f1720;
+      --accent:#0b66ff; /* blue */
+      --accent-2:#ffffff;
+      --muted:#9aa4b2;
+      --success:#1dd39a;
+      --danger:#ff4b4b;
+      --glass: rgba(255,255,255,0.04);
+      --maxw:980px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#050607 0%, #0b0c0e 100%);color:#fff;-webkit-font-smoothing:antialiased}
+    img{max-width:100%;height:auto;display:block}
+    .app{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+    .card{max-width:var(--maxw);width:100%;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);border-radius:14px;padding:28px;border:1px solid rgba(255,255,255,0.04);box-shadow:0 8px 30px rgba(0,0,0,0.6)}
+    /* screens */
+    .screen{display:none;min-height:320px}
+    .screen.active{display:block}
+    .center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px}
+    h1,h2,h3{margin:0}
+    p.lead{color:var(--muted);margin:0}
+    button.btn{background:var(--accent);border:none;color:var(--accent-2);padding:12px 18px;border-radius:10px;font-weight:600;cursor:pointer;box-shadow:0 6px 18px rgba(11,102,255,0.14)}
+    button.btn.secondary{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--accent-2)}
+    button.btn:hover{transform:translateY(-2px)}
+    /* Splash */
+    #splash{background:#000;border-radius:12px;padding:40px}
+    #splash img{width:140px;height:auto;filter:drop-shadow(0 6px 18px rgba(0,0,0,0.8))}
+    /* Gift notification */
+    .gift-text{font-size:1.05rem}
+    /* Progress Loading */
+    .progress-wrap{width:100%;max-width:520px;background:rgba(255,255,255,0.04);height:14px;border-radius:999px;overflow:hidden;margin-top:12px}
+    .progress-bar{height:100%;width:0%;background:linear-gradient(90deg,var(--accent),#2fd1ff);border-radius:999px;transition:width 0.2s linear}
+    /* Prize reveal layout */
+    .prize{display:grid;grid-template-columns:1fr 360px;gap:22px;align-items:center}
+    .prize .desc{text-align:left}
+    .price-note{color:var(--muted);margin-top:8px}
+    .fee{font-weight:700;color:var(--accent-2);font-size:1.05rem}
+    /* modal */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:200}
+    .modal{background:var(--panel);padding:20px;border-radius:12px;max-width:520px;width:92%;border:1px solid rgba(255,255,255,0.04)}
+    .modal p{color:var(--muted)}
+    /* Activation options */
+    .options{display:flex;flex-direction:column;gap:12px;align-items:center}
+    .link-btn{display:inline-flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.04);text-decoration:none;color:var(--accent-2)}
+    /* Decline note */
+    .thankyou{color:var(--muted);font-size:1rem}
+    /* Confetti canvas */
+    #confetti-canvas{position:absolute;pointer-events:none;inset:0;z-index:150}
+    /* footer marquee */
+    footer{margin-top:18px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.03);color:var(--muted);font-size:13px;text-align:center;overflow:hidden;position:relative}
+    .marquee{display:inline-block;white-space:nowrap;padding-left:100%;animation:marq 14s linear infinite}
+    @keyframes marq{0%{transform:translateX(0)}100%{transform:translateX(-100%)}}
+    /* animations */
+    @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+    .fadeIn{animation:fadeIn .45s ease both}
+    @keyframes bounce{0%{transform:translateY(0)}30%{transform:translateY(-8px)}50%{transform:translateY(0)}65%{transform:translateY(-4px)}100%{transform:translateY(0)}}
+    .bounce{animation:bounce .7s cubic-bezier(.2,.9,.3,1)}
+    /* responsive */
+    @media (max-width:880px){
+      .prize{grid-template-columns:1fr;gap:18px}
+      .card{padding:20px}
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card" role="application" aria-live="polite" id="appCard">
+      <!-- Confetti canvas (absolute placed) -->
+      <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+      <!-- 1. Splash Screen -->
+      <section id="splash" class="screen active center" aria-label="Splash screen">
+        <!-- Replace src with your logo path when uploaded -->
+        <img id="tesla-logo" src="logo.jpg" alt="logo.jpg"" />
+        <p class="lead" style="color:var(--muted)">Loading platform…</p>
+      </section>
+
+      <!-- 2. Gift Notification Screen -->
+      <section id="gift" class="screen center" aria-label="Gift notification">
+        <h2>🎉 Welcome to the Tesla Promotion Platform!</h2>
+        <p class="gift-text lead">Click the button below to check if you qualify for our exclusive Tesla Model Y giveaway. Don't miss this opportunity!</p>
+        <div style="margin-top:12px">
+          <button class="btn" id="checkBtn">Check Qualification</button>
+        </div>
+      </section>
+
+      <!-- 3. Loading Screen -->
+      <section id="loading" class="screen center" aria-label="Loading">
+        <h3>Checking qualification...</h3>
+        <div class="progress-wrap" aria-hidden="false" aria-label="Qualification progress">
+          <div class="progress-bar" id="progressBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+        </div>
+        <p class="lead" style="color:var(--muted);margin-top:8px">This will take a few seconds.</p>
+      </section>
+
+      <!-- 4. Qualification Result -->
+      <section id="result" class="screen center" aria-label="Qualification result">
+        <h2 id="resultHeading">🎉 Congratulations! You’re qualified for the Tesla Promo.</h2>
+        <p class="lead" style="color:var(--muted)">Proceed to claim your prize or decline if you prefer not to continue.</p>
+        <div style="display:flex;gap:12px;margin-top:12px;flex-wrap:wrap;justify-content:center">
+          <button class="btn" id="acceptBtn">Accept</button>
+          <button class="btn secondary" id="declineBtn">Decline</button>
+        </div>
+        <p id="declineNote" class="thankyou" style="display:none;margin-top:14px">Thank you for visiting!</p>
+      </section>
+
+      <!-- 5. Prize Reveal Screen -->
+      <section id="prize" class="screen fadeIn" aria-label="Prize reveal">
+        <div class="prize">
+          <div class="desc">
+            <h2>🎁 Prize — Tesla Model Y</h2>
+            <p class="lead">Congratulations! You’ve been selected to receive a brand new <strong>Tesla Model Y</strong> — an all-electric SUV with unmatched performance and range.</p>
+            <p class="price-note">Activation Fee: <span class="fee">$250</span></p>
+            <div style="margin-top:12px">
+              <button class="btn bounce" id="activateBtn">Activate Gift</button>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
+            <!-- src -->
+            <img id="img" src="prize.jpg" alt="prize.jpg" style="border-radius:10px;max-width:100%;box-shadow:0 10px 30px rgba(0,0,0,0.6)"/>
+            <p style="color:var(--muted);font-size:13px;margin:0">Message us on Whatsapp for payment and delivery options.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Activation Confirmation Modal (hidden until triggered) -->
+      <div id="confirmModal" class="modal-backdrop" style="display:none" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+        <div class="modal" role="document">
+          <h3 id="confirmTitle">Activation Confirmation</h3>
+          <p>Your Tesla Model Y gift is being processed. Please complete activation to secure your prize.</p>
+          <p style="color:var(--muted);font-size:13px;margin-top:8px"><strong>By continuing, you agree to cover the activation fee of $250.</strong></p>
+          <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">
+            <button class="btn secondary" id="cancelConfirm">Cancel</button>
+            <button class="btn" id="proceedConfirm">Proceed</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 7. Activation Options Screen -->
+      <section id="activation" class="screen center" aria-label="Activation options">
+        <h2>Activation Options</h2>
+        <p class="lead" style="color:var(--muted)">For activation, please contact us through one of the following:</p>
+        <div class="options" style="margin-top:12px">
+          <a class="link-btn" href="mailto:workspace1963@gmail.com" id="emailLink" aria-label="Email workspace1963 at gmail">📧 Email: workspace1963@gmail.com</a>
+          <a class="link-btn" id="waLink" href="https://wa.me/13235043585" target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp +13235043585">💬 WhatsApp: +13235043585</a>
+        </div>
+      </section>
+
+      <!-- Footer / 8. Footer with marquee -->
+      <footer aria-hidden="false">
+        <div style="display:flex;align-items:center;justify-content:center;gap:12px;flex-direction:column">
+          <div style="width:100%;overflow:hidden">
+            <div class="marquee">Powered by Elon Musk &nbsp; • &nbsp; Powered by Elon Musk &nbsp; • &nbsp; Powered by Elon Musk &nbsp; • &nbsp;</div>
+          </div>
+          <div style="color:var(--muted);font-size:12px;margin-top:8px">This is a TESLA promotional page.</div>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    // Basic SPA flow control
+    const sections = {
+      splash: document.getElementById('splash'),
+      gift: document.getElementById('gift'),
+      loading: document.getElementById('loading'),
+      result: document.getElementById('result'),
+      prize: document.getElementById('prize'),
+      activation: document.getElementById('activation')
+    };
+    const show = (id) => {
+      // hide all
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      // show target
+      const el = document.getElementById(id);
+      if(el) {
+        el.classList.add('active');
+        // small focus management
+        const focusable = el.querySelector('button, a, input, [tabindex]');
+        if(focusable) focusable.focus({preventScroll:true});
+      }
+    };
+
+    // 1. Splash auto-transition
+    const splashDuration = 2500; // ms (2.5s)
+    setTimeout(() => {
+      // fade splash out then show gift
+      document.getElementById('splash').classList.remove('active');
+      show('gift');
+    }, splashDuration);
+
+    // 2. Check Qualification -> Loading
+    document.getElementById('checkBtn').addEventListener('click', () => {
+      show('loading');
+      startProgress(3500).then(() => {
+        // after loading -> show result
+        show('result');
+      });
+    });
+
+    // progress bar simulation
+    function startProgress(duration=3500){
+      return new Promise(resolve=>{
+        const bar = document.getElementById('progressBar');
+        bar.style.width = '0%';
+        bar.setAttribute('aria-valuenow','0');
+        const start = Date.now();
+        const tick = ()=>{
+          const now = Date.now();
+          const pct = Math.min(100, Math.round(((now - start) / duration) * 100));
+          bar.style.width = pct + '%';
+          bar.setAttribute('aria-valuenow', pct);
+          if(pct < 100) requestAnimationFrame(tick);
+          else setTimeout(()=>resolve(), 400);
+        };
+        requestAnimationFrame(tick);
+      });
+    }
+
+    // 4. Result buttons
+    document.getElementById('acceptBtn').addEventListener('click', async (e) => {
+      // animate bounce
+      e.currentTarget.classList.add('bounce');
+      setTimeout(()=>e.currentTarget.classList.remove('bounce'),800);
+      // show prize reveal
+      show('prize');
+      // play confetti shortly
+      await triggerConfetti(2200);
+    });
+
+    document.getElementById('declineBtn').addEventListener('click', () => {
+      // fade out result and show thank you
+      const note = document.getElementById('declineNote');
+      note.style.display = 'block';
+      note.classList.add('fadeIn');
+      // after a short delay, hide main card content or go back to gift
+      setTimeout(()=>{
+        show('gift');
+      }, 1600);
+    });
+
+    // 5. Activate gift -> open confirmation modal
+    const confirmModal = document.getElementById('confirmModal');
+    const activateBtn = document.getElementById('activateBtn');
+    activateBtn.addEventListener('click', ()=>{
+      confirmModal.style.display = 'flex';
+      // focus first button
+      document.getElementById('cancelConfirm').focus();
+    });
+
+    // modal actions
+    document.getElementById('cancelConfirm').addEventListener('click', ()=>{
+      confirmModal.style.display = 'none';
+    });
+    document.getElementById('proceedConfirm').addEventListener('click', ()=>{
+      confirmModal.style.display = 'none';
+      // move to activation options
+      show('activation');
+    });
+
+    // confetti implementation (simple)
+    const confettiCanvas = document.getElementById('confetti-canvas');
+    const ctx = confettiCanvas.getContext && confettiCanvas.getContext('2d');
+    let confettiRunning = false;
+    function resizeCanvas(){
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function rand(min,max){ return Math.random()*(max-min)+min; }
+
+    async function triggerConfetti(duration=2000){
+      if(!ctx) return;
+      confettiRunning = true;
+      const pieces = [];
+      const colors = ['#0b66ff','#2fd1ff','#ffd166','#ff6b6b','#8b5cf6','#1dd39a'];
+      for(let i=0;i<80;i++){
+        pieces.push({
+          x: rand(0, confettiCanvas.width),
+          y: rand(-confettiCanvas.height, 0),
+          w: rand(6,12),
+          h: rand(8,16),
+          vx: rand(-1.5,1.5),
+          vy: rand(2,6),
+          rot: rand(0,360),
+          vr: rand(-6,6),
+          color: colors[Math.floor(rand(0,colors.length))]
+        });
+      }
+      const start = Date.now();
+      function draw(){
+        ctx.clearRect(0,0,confettiCanvas.width,confettiCanvas.height);
+        for(const p of pieces){
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.05; // gravity
+          p.rot += p.vr;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot * Math.PI / 180);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+          ctx.restore();
+        }
+      }
+      return new Promise(resolve=>{
+        function frame(){
+          const now = Date.now();
+          if(now - start < duration){
+            draw();
+            requestAnimationFrame(frame);
+          } else {
+            // fade out animation: clear canvas repeatedly then stop
+            ctx.clearRect(0,0,confettiCanvas.width,confettiCanvas.height);
+            confettiRunning = false;
+            resolve();
+          }
+        }
+        frame();
+      });
+    }
+
+    // small accessibility: escape to close modal
+    window.addEventListener('keydown', (e)=>{
+      if(e.key === 'Escape'){
+        if(confirmModal.style.display === 'flex') confirmModal.style.display = 'none';
+      }
+    });
+
+    // Prepare WA link formatting (if user hasn't clicked)
+    const waLink = document.getElementById('waLink');
+    waLink.href = "https://wa.me/13235043585";
+
+    // (Optional) Expose places to set images - left empty for user upload
+    // Example: document.getElementById('tesla-logo').src = 'assets/logo.png';
+    // Example: document.getElementById('tesla-prize').src = 'assets/modely.jpg';
+
+    // Ensure year is current in footer (if you want to show)
+    (function setYear(){
+      // create a small year node if desired (kept simple)
+      // Not inserting into markup to remain minimal.
+    })();
+  </script>
+</body>
+</html>
